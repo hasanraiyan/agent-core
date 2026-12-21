@@ -1,4 +1,6 @@
 import type { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph';
+
+export type { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph';
 import {
   configureAgentCore,
   getAgentConfig,
