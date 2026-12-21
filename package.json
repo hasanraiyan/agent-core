@@ -1,0 +1,84 @@
+{
+  "name": "@hasanraiyan/agent-core",
+  "version": "0.1.0",
+  "description": "Reusable Deep Agents + AG-UI 1.0 + MongoDB agent server core with plug-and-play Express adapter",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./mongo": {
+      "types": "./dist/mongo/index.d.ts",
+      "import": "./dist/mongo/index.js",
+      "require": "./dist/mongo/index.cjs"
+    },
+    "./agui": {
+      "types": "./dist/agui/index.d.ts",
+      "import": "./dist/agui/index.js",
+      "require": "./dist/agui/index.cjs"
+    },
+    "./express": {
+      "types": "./dist/express/index.d.ts",
+      "import": "./dist/express/index.js",
+      "require": "./dist/express/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ag-ui/core": "^1.0.5",
+    "@ag-ui/encoder": "^1.0.5",
+    "@langchain/anthropic": "^1.6.10",
+    "@langchain/core": "^1.5.6",
+    "@langchain/google-genai": "^2.3.11",
+    "@langchain/langgraph": "^1.8.1",
+    "@langchain/langgraph-checkpoint-mongodb": "^2.0.0",
+    "@langchain/openai": "^1.9.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
+    "@opentelemetry/sdk-trace-node": "^2.12.0",
+    "deepagents": "^1.17.3",
+    "langchain": "^1.6.13",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "express": "^5.0.0",
+    "mongodb": "^7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    },
+    "mongodb": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.5",
+    "@types/supertest": "^7.2.1",
+    "express": "^5.3.0",
+    "mongodb": "^7.10.1",
+    "supertest": "^7.3.1",
+    "tsup": "^8.5.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
+  },
+  "packageManager": "pnpm@10.33.2"
+}
