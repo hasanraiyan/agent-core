@@ -19,6 +19,8 @@ export interface NotionPersonalOpsTools {
 
 export interface NotionPersonalOpsAgentOptions {
   getTools: (ctx: AgentRuntimeContext) => NotionPersonalOpsTools;
+  /** Exact names of sensitive tools returned by getTools; these are HITL-gated. */
+  sensitiveToolNames?: string[];
   provider?: AgentDefinition['provider'];
   model?: string;
 }
@@ -97,8 +99,8 @@ export function createNotionPersonalOpsAgent(
       return [...tools.read, ...tools.write, ...(tools.sensitive ?? [])];
     },
     interruptOn: Object.fromEntries(
-      (options.getTools as unknown as { sensitiveToolNames?: string[] }).sensitiveToolNames
-        ?.map((name) => [name, true]) ?? [],
+      (options.sensitiveToolNames ?? []).map((name) => [name, true]),
     ),
+
   };
 }
