@@ -1,610 +1,32 @@
+import {
+  AgentError,
+  approvalDecisionBody,
+  approvalIdParam,
+  createThreadBody,
+  defaultTranscribe,
+  interactionIdParam,
+  listThreadsQuery,
+  runIdParam,
+  startRunBody,
+  streamRunQuery,
+  submitInteractionAnswerBody,
+  threadIdParam,
+  transcribeQuery,
+  updateThreadBody
+} from "../chunk-SPYA553F.js";
+import {
+  getAgentConfig
+} from "../chunk-L3XCZEOG.js";
+import {
+  agUiEvents,
+  encodeAgUiSseFrame,
+  isTerminalAgUiEvent
+} from "../chunk-IUBY2KR3.js";
+
 // src/express/index.ts
 import express, {
   Router
 } from "express";
-
-// src/config.ts
-var DEFAULT_AGENT_CONFIG = {
-  enabled: true,
-  provider: "google_genai",
-  model: "gemini-2.5-flash",
-  mongoDbName: "agent_core",
-  eventTtlDays: 14,
-  runTimeoutMs: 18e4,
-  maxConcurrentRuns: 50,
-  maxUserConcurrentRuns: 2,
-  rateLimitMax: 60,
-  sttProvider: "openai",
-  sttModel: "whisper-large-v3-turbo",
-  sttMaxBytes: 10 * 1024 * 1024,
-  otelEnabled: false,
-  otelServiceName: "agent-core",
-  otelTracesSampleRate: 1,
-  traceContent: false,
-  langsmithTracing: false,
-  langsmithProject: "agent-core"
-};
-var activeConfig = { ...DEFAULT_AGENT_CONFIG };
-function getAgentConfig() {
-  return activeConfig;
-}
-
-// src/core/agent.agui.ts
-import { EventType } from "@ag-ui/core";
-import { EventEncoder } from "@ag-ui/encoder";
-var encoder = new EventEncoder();
-function base(extras) {
-  return {
-    timestamp: Date.now(),
-    ...extras?.metadata ? { metadata: extras.metadata } : {},
-    ...extras?.rawEvent !== void 0 ? { rawEvent: extras.rawEvent } : {},
-    ...extras?.subagentRunId ? { subagentRunId: extras.subagentRunId } : {}
-  };
-}
-function encodeAgUiSseFrame(stored) {
-  const payload = stored.event;
-  const encoded = encoder.encodeSSE(payload);
-  return `id: ${stored.seq}
-${encoded}`;
-}
-var agUiEvents = {
-  // ── Lifecycle Events ────────────────────────────────────────────────────────
-  runStarted(threadId, runId, opts) {
-    return {
-      type: EventType.RUN_STARTED,
-      threadId,
-      runId,
-      ...opts?.parentRunId ? { parentRunId: opts.parentRunId } : {},
-      ...opts?.input ? { input: opts.input } : {},
-      ...base(opts)
-    };
-  },
-  runFinished(threadId, runId, opts) {
-    return {
-      type: EventType.RUN_FINISHED,
-      threadId,
-      runId,
-      ...opts?.result ? { result: opts.result } : {},
-      ...opts?.outcome ? { outcome: opts.outcome } : {},
-      ...base(opts)
-    };
-  },
-  runError(message, code, extras) {
-    return {
-      type: EventType.RUN_ERROR,
-      message,
-      ...code ? { code } : {},
-      ...base(extras)
-    };
-  },
-  stepStarted(stepName, extras) {
-    return {
-      type: EventType.STEP_STARTED,
-      stepName,
-      ...base(extras)
-    };
-  },
-  stepFinished(stepName, extras) {
-    return {
-      type: EventType.STEP_FINISHED,
-      stepName,
-      ...base(extras)
-    };
-  },
-  // ── Text Message Events ─────────────────────────────────────────────────────
-  textStart(messageId, role = "assistant", extras) {
-    return {
-      type: EventType.TEXT_MESSAGE_START,
-      messageId,
-      role,
-      ...base(extras)
-    };
-  },
-  textContent(messageId, delta, extras) {
-    return {
-      type: EventType.TEXT_MESSAGE_CONTENT,
-      messageId,
-      delta,
-      ...base(extras)
-    };
-  },
-  textEnd(messageId, extras) {
-    return {
-      type: EventType.TEXT_MESSAGE_END,
-      messageId,
-      ...base(extras)
-    };
-  },
-  textChunk(opts) {
-    return {
-      type: EventType.TEXT_MESSAGE_CHUNK,
-      ...opts.messageId ? { messageId: opts.messageId } : {},
-      ...opts.role ? { role: opts.role } : {},
-      ...opts.delta !== void 0 ? { delta: opts.delta } : {},
-      ...base(opts)
-    };
-  },
-  // ── Tool Call Events ────────────────────────────────────────────────────────
-  toolCallStart(toolCallId, toolCallName, opts) {
-    return {
-      type: EventType.TOOL_CALL_START,
-      toolCallId,
-      toolCallName,
-      ...opts?.parentMessageId ? { parentMessageId: opts.parentMessageId } : {},
-      ...base(opts)
-    };
-  },
-  toolCallArgs(toolCallId, delta, extras) {
-    return {
-      type: EventType.TOOL_CALL_ARGS,
-      toolCallId,
-      delta,
-      ...base(extras)
-    };
-  },
-  toolCallEnd(toolCallId, extras) {
-    return {
-      type: EventType.TOOL_CALL_END,
-      toolCallId,
-      ...base(extras)
-    };
-  },
-  toolCallResult(messageId, toolCallId, content, extras) {
-    return {
-      type: EventType.TOOL_CALL_RESULT,
-      messageId,
-      toolCallId,
-      content,
-      role: "tool",
-      ...base(extras)
-    };
-  },
-  toolCallChunk(opts) {
-    return {
-      type: EventType.TOOL_CALL_CHUNK,
-      ...opts.toolCallId ? { toolCallId: opts.toolCallId } : {},
-      ...opts.toolCallName ? { toolCallName: opts.toolCallName } : {},
-      ...opts.parentMessageId ? { parentMessageId: opts.parentMessageId } : {},
-      ...opts.delta !== void 0 ? { delta: opts.delta } : {},
-      ...base(opts)
-    };
-  },
-  // ── State Management Events ─────────────────────────────────────────────────
-  stateSnapshot(snapshot, extras) {
-    return {
-      type: EventType.STATE_SNAPSHOT,
-      snapshot,
-      ...base(extras)
-    };
-  },
-  stateDelta(delta, extras) {
-    return {
-      type: EventType.STATE_DELTA,
-      delta,
-      ...base(extras)
-    };
-  },
-  messagesSnapshot(messages, extras) {
-    return {
-      type: EventType.MESSAGES_SNAPSHOT,
-      messages,
-      ...base(extras)
-    };
-  },
-  // ── Activity Events ─────────────────────────────────────────────────────────
-  activitySnapshot(messageId, activityType, content, opts) {
-    return {
-      type: EventType.ACTIVITY_SNAPSHOT,
-      messageId,
-      activityType,
-      content,
-      ...opts?.replace !== void 0 ? { replace: opts.replace } : {},
-      ...base(opts)
-    };
-  },
-  activityDelta(messageId, activityType, patch, extras) {
-    return {
-      type: EventType.ACTIVITY_DELTA,
-      messageId,
-      activityType,
-      patch,
-      ...base(extras)
-    };
-  },
-  // ── Reasoning Events (replaces deprecated THINKING_*) ───────────────────────
-  reasoningStart(messageId, extras) {
-    return {
-      type: EventType.REASONING_START,
-      messageId,
-      ...base(extras)
-    };
-  },
-  reasoningMessageStart(messageId, extras) {
-    return {
-      type: EventType.REASONING_MESSAGE_START,
-      messageId,
-      role: "reasoning",
-      ...base(extras)
-    };
-  },
-  reasoningMessageContent(messageId, delta, extras) {
-    return {
-      type: EventType.REASONING_MESSAGE_CONTENT,
-      messageId,
-      delta,
-      ...base(extras)
-    };
-  },
-  reasoningMessageEnd(messageId, extras) {
-    return {
-      type: EventType.REASONING_MESSAGE_END,
-      messageId,
-      ...base(extras)
-    };
-  },
-  reasoningMessageChunk(messageId, delta, extras) {
-    return {
-      type: EventType.REASONING_MESSAGE_CHUNK,
-      messageId,
-      delta,
-      ...base(extras)
-    };
-  },
-  reasoningEnd(messageId, extras) {
-    return {
-      type: EventType.REASONING_END,
-      messageId,
-      ...base(extras)
-    };
-  },
-  reasoningEncryptedValue(subtype, entityId, encryptedValue, extras) {
-    return {
-      type: EventType.REASONING_ENCRYPTED_VALUE,
-      subtype,
-      entityId,
-      encryptedValue,
-      ...base(extras)
-    };
-  },
-  // ── Subagent Events ─────────────────────────────────────────────────────────
-  subagentStarted(subagentRunId, name, opts) {
-    return {
-      type: EventType.SUBAGENT_STARTED,
-      subagentRunId,
-      name,
-      ...opts?.description ? { description: opts.description } : {},
-      ...opts?.parentSubagentRunId ? { parentSubagentRunId: opts.parentSubagentRunId } : {},
-      ...opts?.parentToolCallId ? { parentToolCallId: opts.parentToolCallId } : {},
-      ...opts?.parentMessageId ? { parentMessageId: opts.parentMessageId } : {},
-      ...base(opts)
-    };
-  },
-  subagentFinished(subagentRunId, opts) {
-    return {
-      type: EventType.SUBAGENT_FINISHED,
-      subagentRunId,
-      ...opts?.result ? { result: opts.result } : {},
-      ...opts?.outcome ? { outcome: opts.outcome } : {},
-      ...base(opts)
-    };
-  },
-  subagentError(subagentRunId, message, code, extras) {
-    return {
-      type: EventType.SUBAGENT_ERROR,
-      subagentRunId,
-      message,
-      ...code ? { code } : {},
-      ...base(extras)
-    };
-  },
-  // ── Special Events ──────────────────────────────────────────────────────────
-  raw(event, source, extras) {
-    return {
-      type: EventType.RAW,
-      event,
-      ...source ? { source } : {},
-      ...base(extras)
-    };
-  },
-  custom(name, value, extras) {
-    return {
-      type: EventType.CUSTOM,
-      name,
-      value,
-      ...base(extras)
-    };
-  }
-};
-function isTerminalAgUiEvent(event) {
-  return event.type === EventType.RUN_FINISHED || event.type === EventType.RUN_ERROR;
-}
-
-// src/core/agent.ask-user.ts
-import { tool } from "@langchain/core/tools";
-import { interrupt } from "@langchain/langgraph";
-import { z } from "zod";
-
-// src/errors.ts
-var AgentError = class _AgentError extends Error {
-  statusCode;
-  code;
-  details;
-  constructor(statusCode, message, code = "AGENT_ERROR", details) {
-    super(message);
-    this.name = "AgentError";
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
-  }
-  static badRequest(message, details) {
-    return new _AgentError(400, message, "BAD_REQUEST", details);
-  }
-  static unauthorized(message = "Unauthorized") {
-    return new _AgentError(401, message, "UNAUTHORIZED");
-  }
-  static notFound(message = "Not found") {
-    return new _AgentError(404, message, "NOT_FOUND");
-  }
-  static conflict(message, code = "CONFLICT") {
-    return new _AgentError(409, message, code);
-  }
-};
-
-// src/core/agent.ask-user.ts
-var interactionIdParam = z.object({
-  interactionId: z.string().min(1).max(120)
-});
-var interactionOptionSchema = z.object({
-  label: z.string().trim().min(1).max(160),
-  description: z.string().trim().max(400).optional(),
-  value: z.string().trim().min(1).max(160).optional()
-});
-var ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-var interactionQuestionSchema = z.object({
-  id: z.string().trim().min(1).max(80),
-  question: z.string().trim().min(1).max(500),
-  description: z.string().trim().max(500).optional(),
-  type: z.enum([
-    "single_select",
-    "multi_select",
-    "text",
-    "textarea",
-    "number",
-    "slider",
-    "rating",
-    "date",
-    "date_range",
-    "time",
-    "boolean"
-  ]).default("text"),
-  options: z.array(interactionOptionSchema).max(12).optional(),
-  required: z.boolean().default(true),
-  allowCustomAnswer: z.boolean().default(false),
-  placeholder: z.string().trim().max(160).optional(),
-  defaultValue: z.unknown().optional(),
-  validation: z.object({
-    minLength: z.number().int().min(0).max(4e3).optional(),
-    maxLength: z.number().int().min(1).max(4e3).optional(),
-    min: z.number().optional(),
-    max: z.number().optional(),
-    step: z.number().positive().optional(),
-    unit: z.string().trim().max(24).optional(),
-    minDate: z.string().regex(ISO_DATE_RE).optional(),
-    maxDate: z.string().regex(ISO_DATE_RE).optional(),
-    maxStars: z.number().int().min(3).max(10).optional()
-  }).optional()
-});
-var askUserQuestionInputSchema = z.object({
-  title: z.string().trim().max(160).optional(),
-  context: z.string().trim().max(1e3).optional(),
-  questions: z.array(interactionQuestionSchema).min(1).max(4)
-}).superRefine((data, ctx) => {
-  const seen = /* @__PURE__ */ new Set();
-  for (let i = 0; i < data.questions.length; i++) {
-    const q = data.questions[i];
-    if (seen.has(q.id)) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Duplicate question id '${q.id}'`,
-        path: ["questions", i, "id"]
-      });
-    }
-    seen.add(q.id);
-    if ((q.type === "single_select" || q.type === "multi_select") && (!q.options || q.options.length === 0)) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Question '${q.id}' of type '${q.type}' requires options`,
-        path: ["questions", i, "options"]
-      });
-    }
-    if (q.validation?.minLength !== void 0 && q.validation?.maxLength !== void 0 && q.validation.minLength > q.validation.maxLength) {
-      ctx.addIssue({
-        code: "custom",
-        message: `minLength cannot exceed maxLength for '${q.id}'`,
-        path: ["questions", i, "validation"]
-      });
-    }
-    if (q.validation?.min !== void 0 && q.validation?.max !== void 0 && q.validation.min > q.validation.max) {
-      ctx.addIssue({
-        code: "custom",
-        message: `min cannot exceed max for '${q.id}'`,
-        path: ["questions", i, "validation"]
-      });
-    }
-    if (q.type === "slider") {
-      if (q.validation?.min === void 0 || q.validation?.max === void 0) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Question '${q.id}' of type 'slider' requires validation.min and validation.max`,
-          path: ["questions", i, "validation"]
-        });
-      } else if (q.validation.min >= q.validation.max) {
-        ctx.addIssue({
-          code: "custom",
-          message: `slider min must be less than max for '${q.id}'`,
-          path: ["questions", i, "validation"]
-        });
-      }
-    }
-    if (q.validation?.minDate && q.validation?.maxDate && q.validation.minDate > q.validation.maxDate) {
-      ctx.addIssue({
-        code: "custom",
-        message: `minDate cannot exceed maxDate for '${q.id}'`,
-        path: ["questions", i, "validation"]
-      });
-    }
-  }
-});
-var submitInteractionAnswerBody = z.object({
-  answers: z.record(z.string(), z.unknown()),
-  idempotencyKey: z.string().trim().min(1).max(120).optional()
-});
-
-// src/core/agent.hitl.ts
-import { z as z2 } from "zod";
-var approvalIdParam = z2.object({
-  approvalId: z2.string().min(1).max(120)
-});
-var approvalDecisionBody = z2.object({
-  type: z2.enum(["approve", "edit", "reject", "respond"]),
-  editedArgs: z2.record(z2.string(), z2.unknown()).optional(),
-  message: z2.string().trim().max(2e3).optional(),
-  idempotencyKey: z2.string().trim().min(1).max(120).optional()
-});
-
-// src/core/agent.schema.ts
-import { z as z3 } from "zod";
-var threadIdParam = z3.object({
-  threadId: z3.string().min(1).max(120)
-});
-var runIdParam = z3.object({
-  runId: z3.string().min(1).max(120)
-});
-var listThreadsQuery = z3.object({
-  agentId: z3.string().min(1).max(80).optional(),
-  page: z3.coerce.number().int().min(1).default(1),
-  limit: z3.coerce.number().int().min(1).max(100).default(20)
-});
-var createThreadBody = z3.object({
-  agentId: z3.string().min(1).max(80),
-  title: z3.string().trim().min(1).max(160).optional(),
-  mode: z3.string().min(1).max(40).optional(),
-  state: z3.record(z3.string(), z3.unknown()).optional()
-});
-var updateThreadBody = z3.object({
-  title: z3.string().trim().min(1).max(160).optional(),
-  pinned: z3.boolean().optional(),
-  mode: z3.string().min(1).max(40).optional(),
-  state: z3.record(z3.string(), z3.unknown()).optional()
-}).refine((v) => Object.keys(v).length > 0, {
-  message: "At least one field must be provided"
-});
-var chatAttachmentSchema = z3.object({
-  type: z3.literal("image"),
-  mimeType: z3.enum(["image/png", "image/jpeg", "image/webp"]),
-  dataBase64: z3.string().min(1).max(7e6),
-  name: z3.string().trim().max(120).optional()
-});
-var startRunBody = z3.object({
-  message: z3.string().trim().min(1).max(16e3),
-  mode: z3.string().min(1).max(40).optional(),
-  state: z3.record(z3.string(), z3.unknown()).optional(),
-  clientRequestId: z3.string().trim().min(1).max(120).optional(),
-  attachments: z3.array(chatAttachmentSchema).max(4).optional()
-});
-var streamRunQuery = z3.object({
-  afterSeq: z3.coerce.number().int().min(0).optional()
-});
-var transcribeQuery = z3.object({
-  language: z3.string().trim().min(2).max(16).optional(),
-  prompt: z3.string().trim().max(400).optional()
-});
-
-// src/core/agent.stt.ts
-var EXT_BY_MIME = {
-  "audio/webm": "webm",
-  "audio/wav": "wav",
-  "audio/x-wav": "wav",
-  "audio/wave": "wav",
-  "audio/mpeg": "mp3",
-  "audio/mp3": "mp3",
-  "audio/mp4": "mp4",
-  "audio/m4a": "m4a",
-  "audio/x-m4a": "m4a",
-  "audio/ogg": "ogg",
-  "audio/opus": "opus",
-  "audio/flac": "flac"
-};
-function cleanMime(raw) {
-  const base2 = (raw ?? "audio/webm").split(";")[0]?.trim().toLowerCase() ?? "audio/webm";
-  return base2 || "audio/webm";
-}
-var defaultTranscribe = async (input) => {
-  const provider = getAgentConfig().sttProvider;
-  const model = getAgentConfig().sttModel;
-  const apiKey = getAgentConfig().sttApiKey || getAgentConfig().apiKey;
-  if (!apiKey) {
-    throw new AgentError(503, "Speech-to-text is not configured", "STT_NOT_CONFIGURED");
-  }
-  const mimeType = cleanMime(input.mimeType);
-  const ext = EXT_BY_MIME[mimeType] ?? "webm";
-  if (provider === "google_genai") {
-    const baseUrl2 = (getAgentConfig().sttBaseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(
-      /\/+$/,
-      ""
-    );
-    const url = `${baseUrl2}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const instruction = input.prompt ? `Transcribe this audio verbatim. Context hint: ${input.prompt}. Return only the transcript text.` : input.language ? `Transcribe this audio verbatim (language hint: ${input.language}). Return only the transcript text.` : "Transcribe this audio verbatim. Preserve math/technical terms accurately. Return only the transcript text.";
-    const res2 = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: instruction },
-              {
-                inlineData: {
-                  mimeType,
-                  data: input.audio.toString("base64")
-                }
-              }
-            ]
-          }
-        ]
-      })
-    });
-    if (!res2.ok) {
-      throw new AgentError(502, `STT provider returned ${res2.status}`, "STT_PROVIDER_ERROR");
-    }
-    const body2 = await res2.json();
-    const text = body2.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim() ?? "";
-    return { text, provider, model };
-  }
-  const baseUrl = (getAgentConfig().sttBaseUrl || "https://api.openai.com/v1").replace(/\/+$/, "");
-  const form = new FormData();
-  const blob = new Blob([new Uint8Array(input.audio)], { type: mimeType });
-  form.append("file", blob, `audio.${ext}`);
-  form.append("model", model);
-  if (input.language) form.append("language", input.language);
-  if (input.prompt) form.append("prompt", input.prompt);
-  const res = await fetch(`${baseUrl}/audio/transcriptions`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: form
-  });
-  if (!res.ok) {
-    throw new AgentError(502, `STT provider returned ${res.status}`, "STT_PROVIDER_ERROR");
-  }
-  const body = await res.json();
-  return {
-    text: (body.text ?? "").trim(),
-    provider,
-    model
-  };
-};
-
-// src/express/index.ts
 var SSE_PING_MS = 15e3;
 function parseAfterSeq(headerValue, queryValue) {
   if (typeof queryValue === "number" && Number.isFinite(queryValue) && queryValue >= 0) {
@@ -630,7 +52,7 @@ function asyncHandler(fn) {
 }
 function createAgentRouter(runtime, options) {
   const router = Router();
-  const base2 = (options.basePath ?? "/agent").replace(/\/+$/, "");
+  const base = (options.basePath ?? "/agent").replace(/\/+$/, "");
   const config = getAgentConfig();
   const middlewares = [options.requireAuth];
   if (options.rateLimiter) middlewares.push(options.rateLimiter);
@@ -638,7 +60,7 @@ function createAgentRouter(runtime, options) {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
-  router.use(base2, ...middlewares);
+  router.use(base, ...middlewares);
   const requireEnabled = () => {
     const enabled = options.enabled ?? config.enabled;
     if (!enabled) {
@@ -648,7 +70,7 @@ function createAgentRouter(runtime, options) {
       throw new AgentError(503, "Agent storage is not configured", "AGENT_DB_NOT_CONFIGURED");
     }
   };
-  router.get(`${base2}/status`, (_req, res) => {
+  router.get(`${base}/status`, (_req, res) => {
     const enabled = options.enabled ?? config.enabled;
     res.json({
       data: {
@@ -659,7 +81,7 @@ function createAgentRouter(runtime, options) {
     });
   });
   router.post(
-    `${base2}/transcribe`,
+    `${base}/transcribe`,
     express.raw({
       type: ["audio/*", "application/octet-stream"],
       limit: config.sttMaxBytes
@@ -683,7 +105,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.post(
-    `${base2}/threads`,
+    `${base}/threads`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -693,7 +115,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.get(
-    `${base2}/threads`,
+    `${base}/threads`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -711,7 +133,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.get(
-    `${base2}/threads/:threadId`,
+    `${base}/threads/:threadId`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -721,7 +143,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.patch(
-    `${base2}/threads/:threadId`,
+    `${base}/threads/:threadId`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -732,7 +154,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.delete(
-    `${base2}/threads/:threadId`,
+    `${base}/threads/:threadId`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -742,7 +164,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.post(
-    `${base2}/threads/:threadId/runs`,
+    `${base}/threads/:threadId/runs`,
     express.json({ limit: "12mb" }),
     asyncHandler(async (req, res) => {
       requireEnabled();
@@ -763,13 +185,13 @@ function createAgentRouter(runtime, options) {
           status: run.status,
           lastSeq: run.lastSeq,
           existing,
-          streamUrl: `${base2}/runs/${run._id}/stream`
+          streamUrl: `${base}/runs/${run._id}/stream`
         }
       });
     })
   );
   router.get(
-    `${base2}/runs/:runId`,
+    `${base}/runs/:runId`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -779,7 +201,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.post(
-    `${base2}/runs/:runId/cancel`,
+    `${base}/runs/:runId/cancel`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -789,7 +211,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.post(
-    `${base2}/approvals/:approvalId/decision`,
+    `${base}/approvals/:approvalId/decision`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -800,7 +222,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.post(
-    `${base2}/interactions/:interactionId/answer`,
+    `${base}/interactions/:interactionId/answer`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
@@ -811,7 +233,7 @@ function createAgentRouter(runtime, options) {
     })
   );
   router.get(
-    `${base2}/runs/:runId/stream`,
+    `${base}/runs/:runId/stream`,
     asyncHandler(async (req, res) => {
       requireEnabled();
       const { userId } = options.getUser(req, res);
