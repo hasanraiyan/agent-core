@@ -213,7 +213,7 @@ export function createAgentRouter(
       const { userId } = options.getUser(req, res);
       const { threadId } = parseOrThrow(threadIdParam, req.params, 'params');
       await runtime.service.deleteThread(threadId, userId);
-      res.json({ data: { deleted: true, threadId } });
+      res.status(204).send();
     }),
   );
 
