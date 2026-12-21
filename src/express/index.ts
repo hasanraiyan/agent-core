@@ -263,7 +263,7 @@ export function createAgentRouter(
       const { userId } = options.getUser(req, res);
       const { runId } = parseOrThrow(runIdParam, req.params, 'params');
       const run = await runtime.service.cancelRun(runId, userId);
-      res.json({ data: { runId: run._id, status: run.status } });
+      res.status(202).json({ data: { runId: run._id, status: run.status } });
     }),
   );
 
@@ -347,7 +347,6 @@ export function createAgentRouter(
 
       const bounds = await runtime.service.getEventBounds(runId);
       if (
-        afterSeq > 0 &&
         bounds.earliestSeq !== null &&
         afterSeq < bounds.earliestSeq - 1 &&
         !closed

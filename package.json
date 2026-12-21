@@ -8,24 +8,44 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./mongo": {
-      "types": "./dist/mongo/index.d.ts",
-      "import": "./dist/mongo/index.js",
-      "require": "./dist/mongo/index.cjs"
+      "import": {
+        "types": "./dist/mongo/index.d.ts",
+        "default": "./dist/mongo/index.js"
+      },
+      "require": {
+        "types": "./dist/mongo/index.d.cts",
+        "default": "./dist/mongo/index.cjs"
+      }
     },
     "./agui": {
-      "types": "./dist/agui/index.d.ts",
-      "import": "./dist/agui/index.js",
-      "require": "./dist/agui/index.cjs"
+      "import": {
+        "types": "./dist/agui/index.d.ts",
+        "default": "./dist/agui/index.js"
+      },
+      "require": {
+        "types": "./dist/agui/index.d.cts",
+        "default": "./dist/agui/index.cjs"
+      }
     },
     "./express": {
-      "types": "./dist/express/index.d.ts",
-      "import": "./dist/express/index.js",
-      "require": "./dist/express/index.cjs"
+      "import": {
+        "types": "./dist/express/index.d.ts",
+        "default": "./dist/express/index.js"
+      },
+      "require": {
+        "types": "./dist/express/index.d.cts",
+        "default": "./dist/express/index.cjs"
+      }
     }
   },
   "files": [
