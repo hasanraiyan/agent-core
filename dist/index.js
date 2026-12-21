@@ -131,7 +131,9 @@ function buildDeepAgentForRun(agent, ctx, checkpointer, store) {
     ...agent.enableAskUserQuestion ? [createAskUserQuestionTool()] : []
   ];
   const subagents = agent.buildSubagents?.(ctx);
+  const memoryEnabled = agent.enableMemory ?? true;
   const memoryPaths = agent.memoryPaths ?? ["/memories/AGENTS.md"];
+  const memoryStore = memoryEnabled ? store : void 0;
   return createDeepAgent({
     model,
     systemPrompt: agent.systemPrompt(ctx),
@@ -140,8 +142,8 @@ function buildDeepAgentForRun(agent, ctx, checkpointer, store) {
     ...agent.enableTodos ? { middleware: [todoListMiddleware()] } : {},
     ...agent.interruptOn ? { interruptOn: agent.interruptOn } : {},
     checkpointer,
-    ...store ? {
-      store,
+    ...memoryStore ? {
+      store: memoryStore,
       memory: memoryPaths
       // skills: skillsPaths, // Deferred to Phase 2
       // permissions: [
@@ -150,10 +152,10 @@ function buildDeepAgentForRun(agent, ctx, checkpointer, store) {
     } : {},
     backend: (config) => {
       const stateBackend = new StateBackend(config);
-      if (!store) return stateBackend;
+      if (!memoryStore) return stateBackend;
       return new CompositeBackend(stateBackend, {
         "/memories/": new StoreBackend(
-          { ...config, store: config.store ?? store },
+          { ...config, store: config.store ?? memoryStore },
           {
             namespace: () => [agent.id, ctx.userId]
           }

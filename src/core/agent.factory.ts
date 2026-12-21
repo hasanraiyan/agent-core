@@ -54,7 +54,7 @@ export function resolveChatModel(
  * Builds a compiled Deep Agent graph for one run using:
  * - Short-term memory: `checkpointer` (`MongoDBSaver`) scoped to `thread_id`
  * - Long-term memory: `store` (`MongoBaseStore`) via `CompositeBackend`:
- *   - `/memories/` → `StoreBackend` scoped to `[agent.id, ctx.userId]` (default: `['/memories/AGENTS.md']`, read-write)
+ *   - `/memories/` → `StoreBackend` scoped to `[agent.id, ctx.userId]` (enabled by default; set `enableMemory: false` to disable)
  *   - `/skills/`   → deferred to Phase 2 (read-only when enabled)
  * - Working scratchpad: `StateBackend` (never exposes the server's real disk)
  */
@@ -70,7 +70,9 @@ export function buildDeepAgentForRun(
     ...(agent.enableAskUserQuestion ? [createAskUserQuestionTool()] : []),
   ];
   const subagents = agent.buildSubagents?.(ctx);
+  const memoryEnabled = agent.enableMemory ?? true;
   const memoryPaths = agent.memoryPaths ?? ['/memories/AGENTS.md'];
+  const memoryStore = memoryEnabled ? store : undefined;
   // const skillsPaths = agent.skillsPaths ?? ['/skills/']; // Deferred to Phase 2
 
   return createDeepAgent({
@@ -81,9 +83,9 @@ export function buildDeepAgentForRun(
     ...(agent.enableTodos ? { middleware: [todoListMiddleware()] } : {}),
     ...(agent.interruptOn ? { interruptOn: agent.interruptOn } : {}),
     checkpointer,
-    ...(store
+    ...(memoryStore
       ? {
-          store,
+          store: memoryStore,
           memory: memoryPaths,
           // skills: skillsPaths, // Deferred to Phase 2
           // permissions: [
@@ -93,10 +95,10 @@ export function buildDeepAgentForRun(
       : {}),
     backend: (config) => {
       const stateBackend = new StateBackend(config);
-      if (!store) return stateBackend;
+      if (!memoryStore) return stateBackend;
       return new CompositeBackend(stateBackend, {
         '/memories/': new StoreBackend(
-          { ...config, store: config.store ?? store },
+          { ...config, store: config.store ?? memoryStore },
           {
             namespace: () => [agent.id, ctx.userId],
           },

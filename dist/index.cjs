@@ -131,7 +131,9 @@ function buildDeepAgentForRun(agent, ctx, checkpointer, store) {
     ...agent.enableAskUserQuestion ? [_chunk5KUW7OBEcjs.createAskUserQuestionTool.call(void 0, )] : []
   ];
   const subagents = _optionalChain([agent, 'access', _ => _.buildSubagents, 'optionalCall', _2 => _2(ctx)]);
+  const memoryEnabled = _nullishCoalesce(agent.enableMemory, () => ( true));
   const memoryPaths = _nullishCoalesce(agent.memoryPaths, () => ( ["/memories/AGENTS.md"]));
+  const memoryStore = memoryEnabled ? store : void 0;
   return _deepagents.createDeepAgent.call(void 0, {
     model,
     systemPrompt: agent.systemPrompt(ctx),
@@ -140,8 +142,8 @@ function buildDeepAgentForRun(agent, ctx, checkpointer, store) {
     ...agent.enableTodos ? { middleware: [_langchain.todoListMiddleware.call(void 0, )] } : {},
     ...agent.interruptOn ? { interruptOn: agent.interruptOn } : {},
     checkpointer,
-    ...store ? {
-      store,
+    ...memoryStore ? {
+      store: memoryStore,
       memory: memoryPaths
       // skills: skillsPaths, // Deferred to Phase 2
       // permissions: [
@@ -150,10 +152,10 @@ function buildDeepAgentForRun(agent, ctx, checkpointer, store) {
     } : {},
     backend: (config) => {
       const stateBackend = new (0, _deepagents.StateBackend)(config);
-      if (!store) return stateBackend;
+      if (!memoryStore) return stateBackend;
       return new (0, _deepagents.CompositeBackend)(stateBackend, {
         "/memories/": new (0, _deepagents.StoreBackend)(
-          { ...config, store: _nullishCoalesce(config.store, () => ( store)) },
+          { ...config, store: _nullishCoalesce(config.store, () => ( memoryStore)) },
           {
             namespace: () => [agent.id, ctx.userId]
           }

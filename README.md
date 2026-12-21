@@ -61,7 +61,7 @@ const myAgent: AgentDefinition = {
   defaultMode: 'default',
   enableTodos: true,
   enableAskUserQuestion: true,
-  memoryPaths: ['/memories/AGENTS.md'],
+  enableMemory: true,
   systemPrompt: () => 'You are a concise, helpful assistant.',
   buildTools: () => [],
 };

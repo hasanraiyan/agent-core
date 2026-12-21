@@ -49,7 +49,7 @@ export const supportAgent: AgentDefinition = {
   defaultMode: 'default',
   enableTodos: true,            // opt-in write_todos planning middleware
   enableAskUserQuestion: true,  // opt-in structured ask_user_question tool
-  memoryPaths: ['/memories/AGENTS.md'], // scoped per [agent.id, userId]
+  enableMemory: true,           // scoped per [agent.id, userId]; false disables /memories/
   systemPrompt: (ctx) =>
     ctx.mode === 'strict'
       ? 'Be terse and cite policy only.'

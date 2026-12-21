@@ -55,7 +55,12 @@ interface AgentDefinition {
     enableAskUserQuestion?: boolean;
     /** Opt-in native Deep Agents HITL approval policy per tool (Issue #13). */
     interruptOn?: Record<string, boolean | InterruptOnConfig>;
-    /** Optional long-term memory file paths under `/memories/` (e.g. `['/memories/AGENTS.md']`). */
+    /**
+     * Enable scoped long-term memory under `/memories/` (defaults to `true` when storage is
+     * available). Set to `false` to disable all long-term memory tools/files for this agent.
+     */
+    enableMemory?: boolean;
+    /** Optional override for long-term memory file paths under `/memories/`. */
     memoryPaths?: string[];
     /** Optional procedural skill paths (read-only/on-demand in Deep Agents). */
     skillsPaths?: string[];

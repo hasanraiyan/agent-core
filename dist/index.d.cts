@@ -1,10 +1,10 @@
 import * as _langchain_langgraph from '@langchain/langgraph';
 import { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph';
 export { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph';
-import { A as AgentDefinition, R as RunEventBus, U as UsageMeter, C as ChatThreadRecord, a as ChatAttachment, b as ChatRunRecord, c as AgentApprovalRecord, d as ApprovalDecisionPayload, e as AgentInteractionRecord, f as ChatMessageRecord, S as StoredAgUiEvent, J as JsonPatchOp, g as ApprovalDecisionType, h as ApprovalStatus, I as InteractionQuestionSpec, i as AgentRuntimeContext, j as AgentUsage } from './agent.types-DvyIRFbH.cjs';
-export { k as ChatUsageDayRecord, l as InteractionQuestionOption, m as InteractionQuestionType, n as InteractionStatus, o as RUN_TRANSITIONS, p as RunStatus, q as UiBlockEnvelope, r as canTransitionRunStatus } from './agent.types-DvyIRFbH.cjs';
-import { A as AgentRepository, E as EventBounds } from './agent.store-DX5eb7_5.cjs';
-export { I as InMemoryAgentRepository, c as createMemoryCheckpointer, a as createMemoryStore } from './agent.store-DX5eb7_5.cjs';
+import { A as AgentDefinition, R as RunEventBus, U as UsageMeter, C as ChatThreadRecord, a as ChatAttachment, b as ChatRunRecord, c as AgentApprovalRecord, d as ApprovalDecisionPayload, e as AgentInteractionRecord, f as ChatMessageRecord, S as StoredAgUiEvent, J as JsonPatchOp, g as ApprovalDecisionType, h as ApprovalStatus, I as InteractionQuestionSpec, i as AgentRuntimeContext, j as AgentUsage } from './agent.types-CNQkus0G.cjs';
+export { k as ChatUsageDayRecord, l as InteractionQuestionOption, m as InteractionQuestionType, n as InteractionStatus, o as RUN_TRANSITIONS, p as RunStatus, q as UiBlockEnvelope, r as canTransitionRunStatus } from './agent.types-CNQkus0G.cjs';
+import { A as AgentRepository, E as EventBounds } from './agent.store-BuD4jdTM.cjs';
+export { I as InMemoryAgentRepository, c as createMemoryCheckpointer, a as createMemoryStore } from './agent.store-BuD4jdTM.cjs';
 import * as zod from 'zod';
 import { z } from 'zod';
 import * as langchain from 'langchain';
@@ -562,7 +562,7 @@ declare function resolveChatModel(agent: Pick<AgentDefinition, 'provider' | 'mod
  * Builds a compiled Deep Agent graph for one run using:
  * - Short-term memory: `checkpointer` (`MongoDBSaver`) scoped to `thread_id`
  * - Long-term memory: `store` (`MongoBaseStore`) via `CompositeBackend`:
- *   - `/memories/` → `StoreBackend` scoped to `[agent.id, ctx.userId]` (default: `['/memories/AGENTS.md']`, read-write)
+ *   - `/memories/` → `StoreBackend` scoped to `[agent.id, ctx.userId]` (enabled by default; set `enableMemory: false` to disable)
  *   - `/skills/`   → deferred to Phase 2 (read-only when enabled)
  * - Working scratchpad: `StateBackend` (never exposes the server's real disk)
  */
