@@ -31,6 +31,7 @@ const personalOps = createNotionPersonalOpsAgent({
     write: buildNotionWriteTools(ctx),
     sensitive: buildNotionSensitiveTools(ctx),
   }),
+  sensitiveToolNames: ['share_notion_page', 'move_notion_page', 'archive_notion_page', 'delete_notion_page', 'schedule_notion_event', 'update_notion_schema'],
 });
 
 const runtime = createAgentServer({ agents: [personalOps], config: { /* ... */ } });
